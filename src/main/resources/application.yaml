@@ -2,6 +2,12 @@ spring:
   application:
     name: archive-adapter-simulator
 
+  jackson:
+    datatype:
+      datetime:
+        # Jackson 3 writes UTC as Z; archive-gateway has always received +00:00 from the simulator.
+        write-utc-as-offset: true
+
   output:
       ansi:
           enabled: always

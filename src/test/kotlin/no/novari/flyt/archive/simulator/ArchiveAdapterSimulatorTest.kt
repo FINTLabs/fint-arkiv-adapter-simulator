@@ -25,6 +25,8 @@ import java.util.Base64
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = [
         "wiremock.port=0",
+        // The golden JSON has self links with the default host, also when SIMULATOR_BASE_URL is set locally.
+        "simulator.base-url=http://fint-arkiv-adapter-simulator:9090",
         "simulator.admin.username=admin",
         "simulator.admin.password=secret",
     ],

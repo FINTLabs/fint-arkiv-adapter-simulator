@@ -37,7 +37,7 @@ The `local-staging` profile sets the Basic Auth user for the admin endpoints in:
 - Poll the status endpoint until you get `201 Created` with `Location` pointing to the resource.
 - Sak IDs are generated as `YYYY/sequence` (for example `2026/1`).
 - `POST /arkiv/noark/sak/$query` supports the OData filters the gateway uses (only `eq` and `and`).
-- Dates are written as ISO 8601 in UTC, for example `2026-03-02T10:15:00.000Z`.
+- Dates are written as ISO 8601 in UTC with an offset, for example `2026-03-02T10:15:00.000+00:00`, as before Jackson 3.
 
 ## Hard-coded data and where to change it
 - Static resources and code lists: `src/main/kotlin/no/novari/flyt/archive/simulator/simulation/ResourceCatalog.kt` (update the `definitions` list; each entry uses FINT model classes and adds `_links.self`).
@@ -333,7 +333,7 @@ Logs are JSON, through `kotlin-logging` and `logback.xml`:
 
 ## Dependency locking
 
-The build uses [Gradle dependency locking](https://docs.gradle.org/current/userguide/dependency_locking.html), so every build resolves exactly the same direct and transitive versions. The locked versions are in the committed `gradle.lockfile` and `settings-gradle.lockfile`, so a PR shows every transitive version change it brings. All versions outside the Spring Boot BOM, including the Gradle plugins, are in `gradle/libs.versions.toml`.
+The build uses [Gradle dependency locking](https://docs.gradle.org/current/userguide/dependency_locking.html) for the project's dependencies, so every build resolves exactly the same direct and transitive versions. They are locked in the committed `gradle.lockfile`, so a PR shows every transitive version change it brings. `gradle/libs.versions.toml` sets all versions outside the Spring Boot BOM, including the Gradle plugins; the plugins' own transitive dependencies are not locked.
 
 **Automatic (Dependabot):** Dependabot updates the lockfiles in its own PRs, so no manual steps are needed. If two Dependabot PRs conflict in a lockfile, Dependabot rebases the remaining one after the first is merged. If it doesn't, comment `@dependabot recreate` on the PR.
 

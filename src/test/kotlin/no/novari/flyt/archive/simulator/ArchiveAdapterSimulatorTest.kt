@@ -2,6 +2,7 @@ package no.novari.flyt.archive.simulator
 
 import com.github.tomakehurst.wiremock.WireMockServer
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.skyscreamer.jsonassert.JSONAssert
 import org.skyscreamer.jsonassert.JSONCompareMode
@@ -79,6 +80,14 @@ class ArchiveAdapterSimulatorTest {
             send(get("/internal/mock/behavior", adminPort = true), expectedStatus = 200).body(),
         )
         send(get("/internal/ui", adminPort = true), expectedStatus = 200)
+    }
+
+    @Test
+    fun `the admin UI forms need a CSRF token, the JSON API does not`() {
+        val page = send(get("/internal/ui", adminPort = true), expectedStatus = 200).body()
+        assertTrue(page.contains("name=\"_csrf\""), "The UI forms carry Thymeleaf's CSRF token")
+        send(post("/internal/ui/reset", "", adminPort = true), expectedStatus = 403)
+        send(post("/internal/mock/reset", "", adminPort = true), expectedStatus = 204)
     }
 
     private fun get(

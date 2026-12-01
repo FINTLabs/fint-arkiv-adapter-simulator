@@ -74,7 +74,9 @@ dependencies {
     implementation(libs.wiremock.standalone)
     implementation(libs.fint.arkiv.resource.model)
     implementation(libs.fint.administrasjon.resource.model)
-    // The FINT models' collection API uses Jackson 2's TypeReference.
+    // The FINT models' collection API uses Jackson 2's TypeReference. The FINT models bring Jackson 2.22.1, which has
+    // CVE-2026-89425, CVE-2026-89407, CVE-2026-91777, CVE-2026-91776, CVE-2026-83557, CVE-2026-68497 and CVE-2026-19032.
+    implementation(platform(libs.jackson2.bom))
     implementation("com.fasterxml.jackson.core:jackson-core")
     // The FINT models are annotated with javax.validation.
     compileOnly(libs.javax.validation.api)

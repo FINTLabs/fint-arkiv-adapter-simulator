@@ -1,0 +1,24 @@
+{
+  "journalpost": [
+    {
+      "tittel": "Vedtak",
+      "offentligTittel": "Vedtak",
+      "journalDato": "2026-03-02T10:15:00Z",
+      "dokumentbeskrivelse": [
+        {
+          "tittel": "Vedtaksbrev",
+          "dokumentobjekt": [
+            {
+              "_links": {
+                "referanseDokumentfil": [{ "href": "https://beta.felleskomponent.no/arkiv/noark/dokumentfil/systemid/1" }]
+              }
+            }
+          ]
+        }
+      ],
+      "_links": {
+        "journalposttype": [{ "href": "https://beta.felleskomponent.no/arkiv/kodeverk/journalposttype/systemid/U" }]
+      }
+    }
+  ]
+}

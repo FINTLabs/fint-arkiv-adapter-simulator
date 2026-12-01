@@ -1,0 +1,9 @@
+{
+  "tittel": "Søknad om skoleskyss",
+  "offentligTittel": "Søknad om skoleskyss",
+  "saksdato": "2026-03-01T08:30:00Z",
+  "_links": {
+    "saksstatus": [{ "href": "https://beta.felleskomponent.no/arkiv/kodeverk/saksstatus/systemid/B" }],
+    "administrativEnhet": [{ "href": "https://beta.felleskomponent.no/arkiv/noark/administrativenhet/systemid/1" }]
+  }
+}

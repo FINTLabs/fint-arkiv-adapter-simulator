@@ -1,51 +1,53 @@
 # Archive Adapter Simulator
 
-Spring Boot + WireMock‑simulator for archive adapter‑APIet som brukes av `fint-flyt-archive-gateway`.
+Spring Boot and WireMock simulator for the archive adapter API that `fint-flyt-archive-gateway` uses. See [docs/architecture.md](docs/architecture.md) for C4 diagrams.
 
-## Innholdsfortegnelse
-- [Porter](#porter)
-- [Kjør lokalt](#kjør-lokalt)
-- [Oversikt over oppførsel](#oversikt-over-oppførsel)
-- [Hardkodede data og hvor de endres](#hardkodede-data-og-hvor-de-endres)
-- [Opprett sak (end-to-end)](#opprett-sak-end-to-end)
-- [Legg til journalpost på sak](#legg-til-journalpost-på-sak)
-- [Hent en journalpost](#hent-en-journalpost)
-- [Filopplasting og kobling til journalpost](#filopplasting-og-kobling-til-journalpost)
-- [Søk på sak](#søk-på-sak)
-- [Ressurs/kodeverk-endepunkter](#ressurskodeverk-endepunkter)
-- [Admin-endepunkter (instrumentering)](#admin-endepunkter-instrumentering)
+## Contents
+- [Ports](#ports)
+- [Run locally](#run-locally)
+- [Behaviour](#behaviour)
+- [Hard-coded data and where to change it](#hard-coded-data-and-where-to-change-it)
+- [Create a sak (end to end)](#create-a-sak-end-to-end)
+- [Add a journalpost to a sak](#add-a-journalpost-to-a-sak)
+- [Get a journalpost](#get-a-journalpost)
+- [Upload a file and link it to a journalpost](#upload-a-file-and-link-it-to-a-journalpost)
+- [Search for saker](#search-for-saker)
+- [Resource and code list endpoints](#resource-and-code-list-endpoints)
+- [Admin endpoints](#admin-endpoints)
 - [Logging](#logging)
 - [Prometheus](#prometheus)
 - [Kubernetes routing](#kubernetes-routing)
-- [Kubernetes autoskalering (HPA)](#kubernetes-autoskalering-hpa)
+- [Kubernetes autoscaling (HPA)](#kubernetes-autoscaling-hpa)
+- [Dependency locking](#dependency-locking)
 
-## Porter
-- `8080`: Spring Boot (actuator + interne/admin‑endepunkter + UI)
-- `9090`: WireMock (archive adapter‑endepunkter)
+## Ports
+- `8080`: Spring Boot (actuator, internal admin endpoints and UI)
+- `9090`: WireMock (archive adapter endpoints)
 
-## Kjør lokalt
+## Run locally
 ```bash
 SPRING_PROFILES_ACTIVE=local-staging ./gradlew bootRun
 ```
 
-Profilen `local-staging` setter Basic Auth-bruker for admin-endepunktene via:
+The `local-staging` profile sets the Basic Auth user for the admin endpoints in:
 - `src/main/resources/application-local-staging.yaml`
 
-## Oversikt over oppførsel
-- `POST /arkiv/noark/sak` og `PUT /arkiv/noark/sak/mappeid/{caseId}` returnerer `202 Accepted` med `Location` til et status‑endepunkt.
-- Poll status‑endepunktet til du får `201 Created` med `Location` til selve ressursen.
-- Sak‑IDer genereres som `YYYY/sekvens` (eksempel: `2026/1`).
-- `POST /arkiv/noark/sak/$query` støtter OData‑filter slik gatewayen bruker (kun `eq` + `and`).
+## Behaviour
+- `POST /arkiv/noark/sak` and `PUT /arkiv/noark/sak/mappeid/{caseId}` return `202 Accepted` with `Location` pointing to a status endpoint.
+- Poll the status endpoint until you get `201 Created` with `Location` pointing to the resource.
+- Sak IDs are generated as `YYYY/sequence` (for example `2026/1`).
+- `POST /arkiv/noark/sak/$query` supports the OData filters the gateway uses (only `eq` and `and`).
+- Dates are written as ISO 8601 in UTC with an offset, for example `2026-03-02T10:15:00.000+00:00`, as before Jackson 3.
 
-## Hardkodede data og hvor de endres
-- Statiske ressurser/kodeverk: `src/main/kotlin/no/novari/flyt/archive/simulator/simulation/ResourceCatalog.kt` (oppdater `definitions`‑listen; hver entry bruker FINT‑modellklasser og legger til `_links.self`).
-- Sak, journalpost og fil‑oppførsel: `src/main/kotlin/no/novari/flyt/archive/simulator/wiremock/InMemoryStore.kt` (default‑titler, journalpost‑nummerering, mapping fra request‑JSON).
-- OData‑filter (søk på sak): `src/main/kotlin/no/novari/flyt/archive/simulator/simulation/CaseFilterSupport.kt`.
-- Runtime‑konfigurasjon: `src/main/resources/application.yaml` (timeouts styres av `simulator.post-case-timeout` og `simulator.timeout-buffer`).
-- Self-lenker bygges som `{simulator.base-url}/{sti}/{identifikatortype}/{id}`, f.eks. `http://fint-arkiv-adapter-simulator:9090/arkiv/noark/arkivressurs/systemid/AR-1`. `simulator.base-url` (env `SIMULATOR_BASE_URL`) må være lik `novari.flyt.archive.gateway.client.fint-archive.base-url` i archive-gateway, slik at id-ene i kodeverket matcher URL-ene frontend bygger fra `referenceTemplate`.
+## Hard-coded data and where to change it
+- Static resources and code lists: `src/main/kotlin/no/novari/flyt/archive/simulator/simulation/ResourceCatalog.kt` (update the `definitions` list; each entry uses FINT model classes and adds `_links.self`).
+- Sak, journalpost and file behaviour: `src/main/kotlin/no/novari/flyt/archive/simulator/wiremock/InMemoryStore.kt` (default titles, journalpost numbering, mapping from the request JSON).
+- OData filters (sak search): `src/main/kotlin/no/novari/flyt/archive/simulator/simulation/CaseFilterSupport.kt`.
+- Runtime configuration: `src/main/resources/application.yaml` (timeouts are set by `simulator.post-case-timeout` and `simulator.timeout-buffer`).
+- Self links are built as `{simulator.base-url}/{path}/{identifier type}/{id}`, for example `http://fint-arkiv-adapter-simulator:9090/arkiv/noark/arkivressurs/systemid/AR-1`. `simulator.base-url` (env `SIMULATOR_BASE_URL`) must equal `novari.flyt.archive.gateway.client.fint-archive.base-url` in archive-gateway, so the IDs in the code lists match the URLs the frontend builds from `referenceTemplate`.
 
-## Opprett sak (end-to-end)
-1. Opprett sak (samme format som gatewayen sender, med `_links`):
+## Create a sak (end to end)
+1. Create a sak (the same format the gateway sends, with `_links`):
 ```bash
 curl -i -X POST http://localhost:9090/arkiv/noark/sak \
   -H "Content-Type: application/json" \
@@ -59,17 +61,17 @@ curl -i -X POST http://localhost:9090/arkiv/noark/sak \
         }
       }'
 ```
-2. Poll status:
+2. Poll the status:
 ```bash
 curl -i http://localhost:9090/_status/sak/<statusId>
 ```
-3. Hent sak:
+3. Get the sak:
 ```bash
 curl -i http://localhost:9090/arkiv/noark/sak/2026/1
 ```
 
-## Legg til journalpost på sak
-Simulatoren forventer samme wrapper som gatewayen sender:
+## Add a journalpost to a sak
+The simulator expects the same wrapper the gateway sends:
 ```bash
 curl -i -X PUT "http://localhost:9090/arkiv/noark/sak/mappeid/2026/1" \
   -H "Content-Type: application/json" \
@@ -87,31 +89,31 @@ curl -i -X PUT "http://localhost:9090/arkiv/noark/sak/mappeid/2026/1" \
         ]
       }'
 ```
-Deretter:
+Then:
 ```bash
 curl -i http://localhost:9090/_status/sak/<statusId>
 curl -i http://localhost:9090/arkiv/noark/sak/2026/1
 ```
 
-## Hent en journalpost
+## Get a journalpost
 ```bash
 curl -i http://localhost:9090/arkiv/noark/sak/2026/1/journalpost/1
 ```
 
-## Filopplasting og kobling til journalpost
-1. Opprett fil:
+## Upload a file and link it to a journalpost
+1. Create a file:
 ```bash
 curl -i -X POST http://localhost:9090/arkiv/noark/dokumentfil \
   -H "Content-Disposition: attachment; filename=test.pdf" \
   --data-binary "Hei Novari"
 ```
-2. Poll status:
+2. Poll the status:
 ```bash
 curl -i http://localhost:9090/_status/dokumentfil/<statusId>
 ```
-Du får `Location: /arkiv/noark/dokumentfil/<fileId>`.
+You get `Location: /arkiv/noark/dokumentfil/<fileId>`.
 
-3. Knytt filen til journalpost ved å referere til dokumentfilen i `dokumentobjekt`:
+3. Link the file to a journalpost by referring to the dokumentfil in `dokumentobjekt`:
 ```bash
 curl -i -X PUT "http://localhost:9090/arkiv/noark/sak/mappeid/2026/1" \
   -H "Content-Type: application/json" \
@@ -149,11 +151,11 @@ curl -i -X PUT "http://localhost:9090/arkiv/noark/sak/mappeid/2026/1" \
       }'
 ```
 
-## Søk på sak
-Gatewayen sender OData‑filter som `text/plain` i body til `/arkiv/noark/sak/$query`.
-Simulatoren støtter kun `eq` + `and` for feltene gatewayen faktisk bruker.
+## Search for saker
+The gateway sends OData filters as a `text/plain` body to `/arkiv/noark/sak/$query`.
+The simulator only supports `eq` and `and`, for the fields the gateway actually uses.
 
-Støttede felter:
+Supported fields:
 - `arkivdel`
 - `administrativenhet`
 - `tilgangskode`
@@ -167,7 +169,7 @@ Støttede felter:
 - `klassifikasjon/tertiar/ordning`
 - `klassifikasjon/tertiar/verdi`
 
-Eksempler:
+Examples:
 ```bash
 curl -i -X POST "http://localhost:9090/arkiv/noark/sak/\$query" \
   -H "Content-Type: text/plain" \
@@ -186,14 +188,14 @@ curl -i -X POST "http://localhost:9090/arkiv/noark/sak/\$query" \
   -d "klassifikasjon/primar/ordning eq 'KSS-1' and klassifikasjon/primar/verdi eq 'A-100'"
 ```
 
-## Ressurs/kodeverk-endepunkter
-Alle ressurser krever `sinceTimeStamp` på collection‑oppslag.
+## Resource and code list endpoints
+Collection requests on all resources need `sinceTimeStamp`.
 ```bash
 curl -i "http://localhost:9090/arkiv/noark/arkivdel?sinceTimeStamp=0"
 curl -i "http://localhost:9090/arkiv/noark/arkivdel/last-updated"
 ```
 
-Ressurs‑paths:
+Resource paths:
 - `/arkiv/noark/administrativenhet`
 - `/arkiv/noark/klassifikasjonssystem`
 - `/arkiv/noark/arkivdel`
@@ -215,53 +217,53 @@ Ressurs‑paths:
 - `/administrasjon/personal/personalressurs`
 - `/administrasjon/personal/person`
 
-## Admin-endepunkter (instrumentering)
-Alle admin‑endepunkter ligger på port `8080`.
-Alle `/internal/*` krever Basic Auth.
+## Admin endpoints
+All admin endpoints are on port `8080`.
+Everything under `/internal/*` needs Basic Auth.
 
-Web‑UI for admin:
-- `http://localhost:8080/internal/ui` (bruk Basic Auth)
+Admin web UI:
+- `http://localhost:8080/internal/ui` (with Basic Auth)
 
-Eksempel med `curl`:
+Example with `curl`:
 ```bash
 curl -u admin:admin -i http://localhost:8080/internal/mock/behavior
 ```
 
-Hent aktive overstyringer og liste over ressursnavn/paths:
+Get the active overrides and the list of resource names and paths:
 ```bash
 curl -u admin:admin -i http://localhost:8080/internal/mock/behavior
 ```
 
-Reset alt (state + overstyringer):
+Reset everything (state and overrides):
 ```bash
 curl -u admin:admin -i -X POST http://localhost:8080/internal/mock/reset
 ```
 
-### Engangs-timeout (neste POST /arkiv/noark/sak)
+### One-time timeout (next POST /arkiv/noark/sak)
 ```bash
 curl -u admin:admin -i -X POST http://localhost:8080/internal/mock/arm-timeout
 ```
 
-### Engangs-timeout for journalpost eller fil
+### One-time timeout for a journalpost or file
 ```bash
 curl -u admin:admin -i -X POST "http://localhost:8080/internal/mock/arm-timeout?group=journalpost"
 curl -u admin:admin -i -X POST "http://localhost:8080/internal/mock/arm-timeout?group=file"
 ```
 
-Med egendefinert delay:
+With a custom delay:
 ```bash
 curl -u admin:admin -i -X POST "http://localhost:8080/internal/mock/arm-timeout?group=journalpost&delay=PT10S"
 ```
 
-### Engangs-feil (neste kall)
+### One-time failure (next call)
 ```bash
 curl -u admin:admin -i -X POST "http://localhost:8080/internal/mock/arm-fail?group=case&status=500&body=Simulert%20feil"
 curl -u admin:admin -i -X POST "http://localhost:8080/internal/mock/arm-fail?group=journalpost&status=503"
 curl -u admin:admin -i -X POST "http://localhost:8080/internal/mock/arm-fail?group=file&status=500"
 ```
 
-### Sett oppførsel fra og med nå
-Alle requests bruker JSON:
+### Set behaviour from now on
+All requests use JSON:
 ```bash
 curl -u admin:admin -i -X PUT http://localhost:8080/internal/mock/behavior \
   -H "Content-Type: application/json" \
@@ -280,22 +282,22 @@ curl -u admin:admin -i -X PUT http://localhost:8080/internal/mock/behavior \
   -d '{"group":"resource","resource":"arkivdel","mode":"EMPTY"}'
 ```
 
-Tilgjengelige grupper:
+Groups:
 - `case` (POST /arkiv/noark/sak)
 - `journalpost` (PUT /arkiv/noark/sak/mappeid/{caseId})
 - `file` (POST /arkiv/noark/dokumentfil)
 - `query` (POST /arkiv/noark/sak/$query)
-- `resource` (alle resource‑paths listet over)
+- `resource` (all resource paths listed above)
 
-Oppførselstyper:
+Modes:
 - `NORMAL` (default)
-- `FAIL` (returner HTTP‑feil med valgfri body)
-- `TIMEOUT` (forsink respons; bruk `delay` eller default timeout)
-- `EMPTY` (kun for resource‑collections, returnerer tom liste)
+- `FAIL` (returns an HTTP error with an optional body)
+- `TIMEOUT` (delays the response; uses `delay` or the default timeout)
+- `EMPTY` (resource collections only; returns an empty list)
 
-`delay` bruker ISO‑8601 varighetsformat i JSON, f.eks. `PT5S`.
+`delay` uses the ISO 8601 duration format in JSON, for example `PT5S`.
 
-### Reset oppførsel
+### Reset behaviour
 ```bash
 curl -u admin:admin -i -X DELETE "http://localhost:8080/internal/mock/behavior?group=case"
 ```
@@ -305,40 +307,40 @@ curl -u admin:admin -i -X DELETE "http://localhost:8080/internal/mock/behavior?g
 ```
 
 ## Logging
-Logger er JSON‑formattert via `kotlin-logging` og `logback.xml`:
+Logs are JSON, through `kotlin-logging` and `logback.xml`:
 - `src/main/resources/logback.xml`
 
 ## Prometheus
-- Endepunkt: `http://localhost:8080/actuator/prometheus`
-- Aktivert via:
+- Endpoint: `http://localhost:8080/actuator/prometheus`
+- Turned on in:
   - `src/main/resources/application.yaml`
   - `build.gradle.kts` (`micrometer-registry-prometheus`)
 
 ## Kubernetes routing
-- Ingress (`8080`) brukes kun for admin:
+- The ingress (`8080`) is only used for admin:
   - `/internal/ui`
   - `/internal/mock`
   - `/css/admin.css`
-- Archive adapter-API (`/arkiv/*`) brukes internt i clusteret via service port `9090`.
-- Service-navn i cluster: `fint-arkiv-adapter-simulator`
+- The archive adapter API (`/arkiv/*`) is used inside the cluster through service port `9090`.
+- Service name in the cluster: `fint-arkiv-adapter-simulator`
 
-## Kubernetes autoskalering (HPA)
-- Definert i `kustomize/base/hpa.yaml` med `autoscaling/v2`.
-- `minReplicas: 1` og `maxReplicas: 3`.
-- CPU-mål er `averageUtilization: 90` på Deployment `fint-arkiv-adapter-simulator`.
-- Deployment står fortsatt med `replicas: 1` som default, og HPA skalerer opp ved vedvarende last.
-- Krever at clusteret har Metrics API tilgjengelig (typisk `metrics-server`) for at HPA skal kunne beregne CPU-bruk.
+## Kubernetes autoscaling (HPA)
+- Defined in `kustomize/base/hpa.yaml` with `autoscaling/v2`.
+- `minReplicas: 1` and `maxReplicas: 3`.
+- The CPU target is `averageUtilization: 90` on the Deployment `fint-arkiv-adapter-simulator`.
+- The Deployment still has `replicas: 1` by default, and the HPA scales up under sustained load.
+- The cluster needs the Metrics API (usually `metrics-server`) for the HPA to calculate CPU usage.
 
-## Låsing av avhengigheter
+## Dependency locking
 
-Bygget bruker [Gradle dependency locking](https://docs.gradle.org/current/userguide/dependency_locking.html), slik at hvert bygg løser opp nøyaktig de samme direkte og transitive versjonene. De låste versjonene ligger i de committede `gradle.lockfile`-filene. En PR viser derfor alle transitive versjonsendringer den fører med seg. Gradle-plugins låses ikke, fordi Dependabot bare oppdaterer `gradle.lockfile`; versjonene deres er i stedet låst i `plugins`-blokka.
+The build uses [Gradle dependency locking](https://docs.gradle.org/current/userguide/dependency_locking.html) for the project's dependencies, so every build resolves exactly the same direct and transitive versions. They are locked in the committed `gradle.lockfile`, so a PR shows every transitive version change it brings. `gradle/libs.versions.toml` sets all versions outside the Spring Boot BOM, including the Gradle plugins; the plugins' own transitive dependencies are not locked.
 
-**Automatisk (Dependabot):** Dependabot oppdaterer lockfilene i sine egne PR-er, så det trengs ingen manuelle steg. Hvis to Dependabot-PR-er kommer i konflikt i en lockfile, rebaser Dependabot den gjenværende etter at den første er merget. Skjer ikke det, kommenter `@dependabot recreate` på PR-en.
+**Automatic (Dependabot):** Dependabot updates the lockfiles in its own PRs, so no manual steps are needed. If two Dependabot PRs conflict in a lockfile, Dependabot rebases the remaining one after the first is merged. If it doesn't, comment `@dependabot recreate` on the PR.
 
-**Manuelt:** Alle endringer du gjør for hånd som påvirker oppløsningen av avhengigheter, krever at lockfilene regenereres. Det gjelder versjoner, `extra[...]`-properties, constraints og nye eller fjernede avhengigheter:
+**Manual:** any change by hand that affects dependency resolution needs new lockfiles. That covers versions, constraints and added or removed dependencies:
 
 ```bash
 ./gradlew dependencies --write-locks
 ```
 
-Commit de oppdaterte lockfilene sammen med endringen. Glemmer du det, feiler bygget både lokalt og i CI med en feilmelding om at den oppløste versjonen «is not part of the dependency lock state».
+Commit the updated lockfiles with the change. If you forget, the build fails both locally and in CI with an error saying the resolved version "is not part of the dependency lock state".

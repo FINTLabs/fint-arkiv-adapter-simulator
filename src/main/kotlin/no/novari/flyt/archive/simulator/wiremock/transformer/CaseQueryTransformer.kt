@@ -1,6 +1,5 @@
 package no.novari.flyt.archive.simulator.wiremock.transformer
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.github.tomakehurst.wiremock.extension.ResponseTransformerV2
 import com.github.tomakehurst.wiremock.http.Response
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent
@@ -11,13 +10,14 @@ import no.novari.flyt.archive.simulator.simulation.BehaviorMode
 import no.novari.flyt.archive.simulator.simulation.SimulatorBehaviorStore
 import no.novari.flyt.archive.simulator.wiremock.InMemoryStore
 import org.springframework.http.HttpStatus
+import tools.jackson.databind.json.JsonMapper
 import java.time.Duration
 
 class CaseQueryTransformer(
     private val store: InMemoryStore,
     private val behaviorStore: SimulatorBehaviorStore,
     private val defaultDelay: Duration,
-    private val objectMapper: ObjectMapper,
+    private val jsonMapper: JsonMapper,
 ) : ResponseTransformerV2 {
     private val logger = KotlinLogging.logger {}
 
@@ -45,7 +45,7 @@ class CaseQueryTransformer(
 
         val filter = request.bodyAsString?.trim().orEmpty()
         val matchedCases = store.findCases(filter)
-        val body = objectMapper.writeValueAsString(SakResources(matchedCases))
+        val body = jsonMapper.writeValueAsString(SakResources(matchedCases))
         val baseResponse =
             Response.Builder
                 .like(response)
@@ -56,7 +56,7 @@ class CaseQueryTransformer(
                 .build()
 
         val emptyResponse = {
-            val emptyBody = objectMapper.writeValueAsString(SakResources(emptyList()))
+            val emptyBody = jsonMapper.writeValueAsString(SakResources(emptyList()))
             Response.Builder
                 .like(response)
                 .but()

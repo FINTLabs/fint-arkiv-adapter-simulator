@@ -1,6 +1,5 @@
 package no.novari.flyt.archive.simulator.wiremock.transformer
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.github.tomakehurst.wiremock.extension.ResponseTransformerV2
 import com.github.tomakehurst.wiremock.http.Response
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent
@@ -12,6 +11,7 @@ import no.novari.flyt.archive.simulator.simulation.ResourceCollection
 import no.novari.flyt.archive.simulator.simulation.SimulatorBehaviorStore
 import no.novari.flyt.archive.simulator.wiremock.InMemoryStore
 import org.springframework.http.HttpStatus
+import tools.jackson.databind.json.JsonMapper
 import java.time.Duration
 
 class ResourceCollectionTransformer(
@@ -19,7 +19,7 @@ class ResourceCollectionTransformer(
     private val behaviorStore: SimulatorBehaviorStore,
     private val resourceCatalog: ResourceCatalog,
     private val defaultDelay: Duration,
-    private val objectMapper: ObjectMapper,
+    private val jsonMapper: JsonMapper,
 ) : ResponseTransformerV2 {
     private val logger = KotlinLogging.logger {}
 
@@ -56,8 +56,8 @@ class ResourceCollectionTransformer(
         }
 
         val body =
-            store.getResourceCollection(path)?.let { objectMapper.writeValueAsString(it) }
-                ?: objectMapper.writeValueAsString(ResourceCollection(emptyList<Any>()))
+            store.getResourceCollection(path)?.let { jsonMapper.writeValueAsString(it) }
+                ?: jsonMapper.writeValueAsString(ResourceCollection(emptyList<Any>()))
         val baseResponse =
             Response.Builder
                 .like(response)
@@ -73,7 +73,7 @@ class ResourceCollectionTransformer(
                 .but()
                 .status(HttpStatus.OK.value())
                 .headers(withHeaders(response, header("Content-Type", "application/json")))
-                .body(objectMapper.writeValueAsString(ResourceCollection(emptyList<Any>())))
+                .body(jsonMapper.writeValueAsString(ResourceCollection(emptyList<Any>())))
                 .build()
         }
 

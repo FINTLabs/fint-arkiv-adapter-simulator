@@ -1,8 +1,6 @@
 package no.novari.flyt.archive.simulator.wiremock
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
-import com.fasterxml.jackson.databind.DeserializationFeature
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.github.oshai.kotlinlogging.KotlinLogging
 import no.novari.fint.model.felles.kompleksedatatyper.Identifikator
 import no.novari.fint.model.resource.FintLinks
@@ -16,19 +14,19 @@ import no.novari.flyt.archive.simulator.simulation.CaseFilterMatcher
 import no.novari.flyt.archive.simulator.simulation.CaseFilterParser
 import no.novari.flyt.archive.simulator.simulation.ResourceCatalog
 import no.novari.flyt.archive.simulator.simulation.ResourceCollection
+import tools.jackson.databind.json.JsonMapper
 import java.time.Year
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
+// Spring Boot's JsonMapper ignores unknown properties, as the ObjectMapper here did before.
 class InMemoryStore(
     resourceCatalog: ResourceCatalog,
+    private val jsonMapper: JsonMapper,
 ) {
     private val logger = KotlinLogging.logger {}
-    private val objectMapper =
-        ObjectMapper()
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
 
     private val currentYear = AtomicInteger(Year.now().value)
     private val nextCaseSequence = AtomicLong(0)
@@ -206,15 +204,15 @@ class InMemoryStore(
     private fun extractTitle(requestJson: String?): String? {
         if (requestJson.isNullOrBlank()) return null
         return runCatching {
-            val node = objectMapper.readTree(requestJson)
-            node.path("tittel").asText(null)
+            val node = jsonMapper.readTree(requestJson)
+            node.path("tittel").asString(null)
         }.getOrNull()
     }
 
     private fun extractJournalpost(requestJson: String?): JournalpostResource? {
         if (requestJson.isNullOrBlank()) return null
         return runCatching {
-            objectMapper
+            jsonMapper
                 .readValue(requestJson, JournalpostWrapper::class.java)
                 .journalpost
                 .firstOrNull()
@@ -224,7 +222,7 @@ class InMemoryStore(
     private fun parseCaseResource(requestJson: String?): SakResource? {
         if (requestJson.isNullOrBlank()) return null
         return runCatching {
-            objectMapper.readValue(requestJson, SakResource::class.java)
+            jsonMapper.readValue(requestJson, SakResource::class.java)
         }.getOrNull()
     }
 

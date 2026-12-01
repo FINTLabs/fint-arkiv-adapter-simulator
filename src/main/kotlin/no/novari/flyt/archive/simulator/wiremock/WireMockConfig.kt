@@ -1,6 +1,5 @@
 package no.novari.flyt.archive.simulator.wiremock
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.get
@@ -29,6 +28,7 @@ import org.springframework.boot.ApplicationRunner
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import tools.jackson.databind.json.JsonMapper
 import java.time.Duration
 
 @Configuration
@@ -48,8 +48,11 @@ class WireMockConfig(
     }
 
     @Bean
-    fun store(resourceCatalog: ResourceCatalog): InMemoryStore {
-        return InMemoryStore(resourceCatalog)
+    fun store(
+        resourceCatalog: ResourceCatalog,
+        jsonMapper: JsonMapper,
+    ): InMemoryStore {
+        return InMemoryStore(resourceCatalog, jsonMapper)
     }
 
     @Bean
@@ -81,17 +84,17 @@ class WireMockConfig(
     @Bean
     fun caseGetTransformer(
         store: InMemoryStore,
-        objectMapper: ObjectMapper,
+        jsonMapper: JsonMapper,
     ): CaseGetTransformer {
-        return CaseGetTransformer(store, objectMapper)
+        return CaseGetTransformer(store, jsonMapper)
     }
 
     @Bean
     fun journalpostGetTransformer(
         store: InMemoryStore,
-        objectMapper: ObjectMapper,
+        jsonMapper: JsonMapper,
     ): JournalpostGetTransformer {
-        return JournalpostGetTransformer(store, objectMapper)
+        return JournalpostGetTransformer(store, jsonMapper)
     }
 
     @Bean
@@ -103,18 +106,18 @@ class WireMockConfig(
     fun adminUnitCollectionTransformer(
         store: InMemoryStore,
         behaviorStore: SimulatorBehaviorStore,
-        objectMapper: ObjectMapper,
+        jsonMapper: JsonMapper,
     ): AdminUnitCollectionTransformer {
-        return AdminUnitCollectionTransformer(store, behaviorStore, defaultDelay(), objectMapper)
+        return AdminUnitCollectionTransformer(store, behaviorStore, defaultDelay(), jsonMapper)
     }
 
     @Bean
     fun arkivdelCollectionTransformer(
         store: InMemoryStore,
         behaviorStore: SimulatorBehaviorStore,
-        objectMapper: ObjectMapper,
+        jsonMapper: JsonMapper,
     ): ArkivdelCollectionTransformer {
-        return ArkivdelCollectionTransformer(store, behaviorStore, defaultDelay(), objectMapper)
+        return ArkivdelCollectionTransformer(store, behaviorStore, defaultDelay(), jsonMapper)
     }
 
     @Bean
@@ -122,18 +125,18 @@ class WireMockConfig(
         store: InMemoryStore,
         behaviorStore: SimulatorBehaviorStore,
         resourceCatalog: ResourceCatalog,
-        objectMapper: ObjectMapper,
+        jsonMapper: JsonMapper,
     ): ResourceCollectionTransformer {
-        return ResourceCollectionTransformer(store, behaviorStore, resourceCatalog, defaultDelay(), objectMapper)
+        return ResourceCollectionTransformer(store, behaviorStore, resourceCatalog, defaultDelay(), jsonMapper)
     }
 
     @Bean
     fun caseQueryTransformer(
         store: InMemoryStore,
         behaviorStore: SimulatorBehaviorStore,
-        objectMapper: ObjectMapper,
+        jsonMapper: JsonMapper,
     ): CaseQueryTransformer {
-        return CaseQueryTransformer(store, behaviorStore, defaultDelay(), objectMapper)
+        return CaseQueryTransformer(store, behaviorStore, defaultDelay(), jsonMapper)
     }
 
     @Bean

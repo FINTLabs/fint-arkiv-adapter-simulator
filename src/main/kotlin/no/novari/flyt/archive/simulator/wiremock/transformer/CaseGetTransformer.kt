@@ -1,16 +1,16 @@
 package no.novari.flyt.archive.simulator.wiremock.transformer
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.github.tomakehurst.wiremock.extension.ResponseTransformerV2
 import com.github.tomakehurst.wiremock.http.Response
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
 import no.novari.flyt.archive.simulator.wiremock.InMemoryStore
 import org.springframework.http.HttpStatus
+import tools.jackson.databind.json.JsonMapper
 
 class CaseGetTransformer(
     private val store: InMemoryStore,
-    private val objectMapper: ObjectMapper,
+    private val jsonMapper: JsonMapper,
 ) : ResponseTransformerV2 {
     private val logger = KotlinLogging.logger {}
 
@@ -39,7 +39,7 @@ class CaseGetTransformer(
             }
 
         return if (caseResource != null) {
-            val body = objectMapper.writeValueAsString(caseResource)
+            val body = jsonMapper.writeValueAsString(caseResource)
             logger.info {
                 "wiremock request method=${request.method} path=${request.url} behavior=default caseId=$caseId result=found"
             }

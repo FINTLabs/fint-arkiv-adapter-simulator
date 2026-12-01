@@ -30,7 +30,8 @@ class AdminSecurityConfig(
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
         http
-            .csrf { it.disable() }
+            // The admin UI posts forms with Thymeleaf's CSRF token. The JSON API is called with curl and Basic Auth.
+            .csrf { it.ignoringRequestMatchers("/internal/mock/**") }
             .authorizeHttpRequests { auth ->
                 auth
                     .requestMatchers("/internal/**")

@@ -1,6 +1,6 @@
 [versions]
 spring-boot = "4.2.0"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 fint-resource-model = "4.1.0"
 wiremock = "3.13.2"
 javax-validation-api = "2.0.1.Final"
